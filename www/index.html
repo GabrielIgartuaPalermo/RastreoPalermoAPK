@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rastreo Palermo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body, html { height: 100%; width: 100%; overflow: hidden; background: #111827; color: #fff; }
+    
+    #login-screen {
+      position: fixed; inset: 0; z-index: 2000; background: #111827;
+      display: flex; flex-direction: column; justify-content: center; padding: 24px; gap: 16px;
+    }
+    #login-screen h1 { font-size: 1.6rem; text-align: center; color: #38bdf8; }
+    #login-screen p { font-size: 0.9rem; color: #9ca3af; text-align: center; }
+    input {
+      width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #374151;
+      background: #1f2937; color: #fff; font-size: 1rem;
+    }
+    button {
+      width: 100%; padding: 14px; border-radius: 10px; border: none;
+      background: #0284c7; color: #fff; font-size: 1rem; font-weight: bold; cursor: pointer;
+    }
+    button:active { background: #0369a1; }
+
+    #map { height: 100%; width: 100%; z-index: 1; }
+    #top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
+      background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(6px);
+      padding: 10px 14px; border-radius: 12px; display: flex;
+      justify-content: space-between; align-items: center; font-size: 0.85rem;
+      border: 1px solid #374151;
+    }
+    .badge { background: #059669; padding: 4px 8px; border-radius: 6px; font-weight: bold; }
+    .btn-salir { width: auto; padding: 6px 10px; background: #dc2626; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+
+  <div id="login-screen">
+    <h1>📍 Rastreo Palermo</h1>
+    <p>Ingresá tu nombre y el código del grupo para compartir ubicación en vivo (incluso con pantalla apagada en Android).</p>
+    <input type="text" id="input-nombre" placeholder="Tu nombre (ej: Gabriel)" maxlength="25" />
+    <input type="text" id="input-grupo" placeholder="Código de grupo (ej: FLOTA1)" maxlength="20" />
+    <button onclick="iniciarRastreo()">Unirme y Compartir GPS</button>
+  </div>
+
+  <div id="top-bar" style="display:none;">
+    <div>
+      <strong id="lbl-grupo"></strong><br>
+      <span id="lbl-estado" style="color:#9ca3af;">Iniciando GPS...</span>
+    </div>
+    <span class="badge" id="lbl-activos">1 en línea</span>
+    <button class="btn-salir" onclick="salir()">Salir</button>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC07KqSpRvqcPO-CJztYtKRgvk77xK3yx0",
+      authDomain: "programarastreopalermo.firebaseapp.com",
+      databaseURL: "https://programarastreopalermo-default-rtdb.firebaseio.com",
+      projectId: "programarastreopalermo",
+      storageBucket: "programarastreopalermo.firebasestorage.app",
+      messagingSenderId: "912734881599",
+      appId: "1:912734881599:web:b2e728339d239f0e71358a",
+      measurementId: "G-FK5041ER2R"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let map, watchId, bgWatcherId, miRef;
+    let centradoInicial = false;
+    const marcadores = {};
+    const miId = "user_" + Math.random().toString(36).substring(2, 9);
+
+    async function enviarCoordenadas(nombre, latitude, longitude, accuracy) {
+      document.getElementById("lbl-estado").textContent = `GPS activo (±${Math.round(accuracy || 0)}m)`;
+      if (!centradoInicial && map) {
+        map.setView([latitude, longitude], 16);
+        centradoInicial = true;
+      }
+
+      let nivelBateria = "N/D";
+      if (navigator.getBattery) {
+        try {
+          const bat = await navigator.getBattery();
+          nivelBateria = Math.round(bat.level * 100) + "%";
+        } catch (e) {}
+      }
+
+      if (miRef) {
+        set(miRef, {
+          nombre: nombre,
+          lat: latitude,
+          lng: longitude,
+          bateria: nivelBateria,
+          timestamp: Date.now()
+        });
+      }
+    }
+
+    window.iniciarRastreo = async function () {
+      const nombre = document.getElementById("input-nombre").value.trim();
+      const grupo = document.getElementById("input-grupo").value.trim().toUpperCase();
+
+      if (!nombre || !grupo) {
+        alert("Completá tu nombre y el código del grupo.");
+        return;
+      }
+
+      document.getElementById("login-screen").style.display = "none";
+      document.getElementById("top-bar").style.display = "flex";
+      document.getElementById("lbl-grupo").textContent = `Grupo: ${grupo}`;
+
+      map = L.map("map").setView([-34.6037, -58.3816], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+
+      miRef = ref(db, `grupos/${grupo}/miembros/${miId}`);
+      onDisconnect(miRef).remove();
+
+      const grupoRef = ref(db, `grupos/${grupo}/miembros`);
+      onValue(grupoRef, (snapshot) => {
+        const datos = snapshot.val() || {};
+        const idsActivos = Object.keys(datos);
+        document.getElementById("lbl-activos").textContent = `${idsActivos.length} en línea`;
+
+        for (const id in marcadores) {
+          if (!datos[id]) {
+            map.removeLayer(marcadores[id]);
+            delete marcadores[id];
+          }
+        }
+
+        idsActivos.forEach((id) => {
+          const m = datos[id];
+          const hora = new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          const textoPopup = `<b>${m.nombre}</b><br>Batería: ${m.bateria}<br>Actualizado: ${hora}`;
+
+          if (marcadores[id]) {
+            marcadores[id].setLatLng([m.lat, m.lng]).setPopupContent(textoPopup);
+          } else {
+            marcadores[id] = L.marker([m.lat, m.lng]).addTo(map).bindPopup(textoPopup).openPopup();
+          }
+        });
+      });
+
+      // Detectar si corre dentro de la APK nativa con GPS en segundo plano
+      const BgGeo = window.Capacitor?.Plugins?.BackgroundGeolocation;
+      if (BgGeo) {
+        bgWatcherId = await BgGeo.addWatcher(
+          {
+            backgroundMessage: "Compartiendo ubicación en vivo con tu grupo.",
+            backgroundTitle: "Rastreo Palermo Activo",
+            requestPermissions: true,
+            stale: false,
+            distanceFilter: 10
+          },
+          (location, error) => {
+            if (error) {
+              if (error.code === "NOT_AUTHORIZED") {
+                if (confirm("La app necesita permiso de ubicación 'Permitir todo el tiempo'. ¿Abrir ajustes?")) {
+                  BgGeo.openSettings();
+                }
+              }
+              document.getElementById("lbl-estado").textContent = "Revisar permisos GPS";
+              return;
+            }
+            enviarCoordenadas(nombre, location.latitude, location.longitude, location.accuracy);
+          }
+        );
+      } else if ("geolocation" in navigator) {
+        // Fallback automático si se abre desde navegador web
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => enviarCoordenadas(nombre, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+          () => { document.getElementById("lbl-estado").textContent = "Error GPS: Activá la ubicación"; },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+        );
+      }
+    };
+
+    window.salir = async function () {
+      const BgGeo = window.Capacitor?.Plugins?.BackgroundGeolocation;
+      if (BgGeo && bgWatcherId) {
+        await BgGeo.removeWatcher({ id: bgWatcherId });
+      }
+      if (watchId) navigator.geolocation.clearWatch(watchId);
+      if (miRef) remove(miRef);
+      location.reload();
+    };
+  </script>
+</body>
+</html>
