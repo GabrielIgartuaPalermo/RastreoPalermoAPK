@@ -2,58 +2,273 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Rastreo Palermo</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body, html { height: 100%; width: 100%; overflow: hidden; background: #111827; color: #fff; }
-    
-    #login-screen {
-      position: fixed; inset: 0; z-index: 2000; background: #111827;
-      display: flex; flex-direction: column; justify-content: center; padding: 24px; gap: 16px;
-    }
-    #login-screen h1 { font-size: 1.6rem; text-align: center; color: #38bdf8; }
-    #login-screen p { font-size: 0.9rem; color: #9ca3af; text-align: center; }
-    input {
-      width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #374151;
-      background: #1f2937; color: #fff; font-size: 1rem;
-    }
-    button {
-      width: 100%; padding: 14px; border-radius: 10px; border: none;
-      background: #0284c7; color: #fff; font-size: 1rem; font-weight: bold; cursor: pointer;
-    }
-    button:active { background: #0369a1; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body, html { height: 100%; width: 100%; overflow: hidden; background: #0f172a; color: #f8fafc; }
 
+    /* Contenedores de pantallas */
+    .screen {
+      position: fixed; inset: 0; z-index: 2000; background: #0f172a;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 24px; overflow-y: auto;
+    }
+
+    .card {
+      width: 100%; max-width: 420px;
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 18px; padding: 24px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .logo-container { text-align: center; margin-bottom: 4px; }
+    .logo-container h1 { font-size: 1.7rem; color: #38bdf8; font-weight: 800; letter-spacing: -0.5px; }
+    .logo-container p { font-size: 0.88rem; color: #94a3b8; margin-top: 4px; }
+
+    /* Tabs de Auth */
+    .tab-group {
+      display: flex; background: #0f172a; border-radius: 10px; padding: 4px; border: 1px solid #334155;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px; border: none; background: transparent; color: #94a3b8;
+      font-size: 0.9rem; font-weight: 600; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: #0284c7; color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+    }
+
+    /* Formularios y campos */
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-label { font-size: 0.8rem; font-weight: 600; color: #cbd5e1; }
+    .input-wrapper { position: relative; width: 100%; }
+    input {
+      width: 100%; padding: 13px 14px; border-radius: 10px; border: 1px solid #334155;
+      background: #0f172a; color: #fff; font-size: 0.95rem; outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+    .pwd-toggle {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: #94a3b8; font-size: 0.85rem; cursor: pointer; padding: 4px; width: auto;
+    }
+
+    /* Botones */
+    button.btn-primary {
+      width: 100%; padding: 14px; border-radius: 10px; border: none;
+      background: #0284c7; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35); transition: background 0.2s, transform 0.1s;
+    }
+    button.btn-primary:active { background: #0369a1; transform: scale(0.99); }
+    button.btn-primary:disabled { background: #475569; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    button.btn-secondary {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569;
+      background: transparent; color: #cbd5e1; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.2s;
+    }
+    button.btn-secondary:active { background: #334155; }
+
+    .link-btn {
+      background: none; border: none; color: #38bdf8; font-size: 0.82rem;
+      cursor: pointer; text-decoration: underline; text-align: center; width: auto; padding: 2px;
+    }
+
+    /* Alertas y avisos */
+    .alert-box {
+      padding: 12px 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1.35; display: none;
+    }
+    .alert-error { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fca5a5; }
+    .alert-success { background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; color: #86efac; }
+    .alert-info { background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #bae6fd; }
+
+    /* Pantalla de Verificación */
+    .verify-icon { font-size: 3rem; text-align: center; margin-bottom: -6px; }
+    .verify-badge {
+      background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 8px;
+      font-weight: 700; color: #38bdf8; text-align: center; word-break: break-all; font-size: 0.95rem;
+    }
+
+    /* Mapa y Top Bar */
     #map { height: 100%; width: 100%; z-index: 1; }
     #top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
-      background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(6px);
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(8px);
       padding: 10px 14px; border-radius: 12px; display: flex;
       justify-content: space-between; align-items: center; font-size: 0.85rem;
-      border: 1px solid #374151;
+      border: 1px solid #334155; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
     }
-    .badge { background: #059669; padding: 4px 8px; border-radius: 6px; font-weight: bold; }
-    .btn-salir { width: auto; padding: 6px 10px; background: #dc2626; font-size: 0.8rem; }
+    .badge { background: #059669; padding: 5px 9px; border-radius: 6px; font-weight: bold; font-size: 0.78rem; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .btn-salir {
+      width: auto; padding: 7px 12px; background: #dc2626; color: white;
+      border: none; border-radius: 6px; font-size: 0.8rem; font-weight: bold; cursor: pointer;
+    }
+
+    /* Modal olvide contraseña */
+    #reset-modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 3000;
+      justify-content: center; align-items: center; padding: 20px;
+    }
   </style>
 </head>
 <body>
 
-  <div id="login-screen">
-    <h1>📍 Rastreo Palermo</h1>
-    <p>Ingresá tu nombre y el código del grupo para compartir ubicación en vivo (incluso con pantalla apagada en Android).</p>
-    <input type="text" id="input-nombre" placeholder="Tu nombre (ej: Gabriel)" maxlength="25" />
-    <input type="text" id="input-grupo" placeholder="Código de grupo (ej: FLOTA1)" maxlength="20" />
-    <button onclick="iniciarRastreo()">Unirme y Compartir GPS</button>
+  <!-- PANTALLA 1: AUTENTICACIÓN (LOGIN / REGISTRO) -->
+  <div id="auth-screen" class="screen">
+    <div class="card">
+      <div class="logo-container">
+        <h1>📍 Rastreo Palermo</h1>
+        <p>Sistema de localización satelital en vivo</p>
+      </div>
+
+      <div class="tab-group">
+        <button id="tab-login" class="tab-btn active" onclick="mostrarTab('login')">Iniciar Sesión</button>
+        <button id="tab-register" class="tab-btn" onclick="mostrarTab('register')">Crear Cuenta</button>
+      </div>
+
+      <div id="auth-alert" class="alert-box"></div>
+
+      <!-- Formulario Login -->
+      <form id="form-login" onsubmit="event.preventDefault(); ejecutarLogin();" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label" for="login-email">Correo Electrónico</label>
+          <input type="email" id="login-email" placeholder="ejemplo@correo.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="login-password">Contraseña</label>
+          <div class="input-wrapper">
+            <input type="password" id="login-password" placeholder="Tu contraseña" required autocomplete="current-password" />
+            <button type="button" class="pwd-toggle" onclick="togglePass('login-password', this)">👁️</button>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" class="link-btn" onclick="abrirResetModal()">¿Olvidaste tu contraseña?</button>
+        </div>
+        <button type="submit" id="btn-login-submit" class="btn-primary">Ingresar al Sistema</button>
+      </form>
+
+      <!-- Formulario Registro -->
+      <form id="form-register" onsubmit="event.preventDefault(); ejecutarRegistro();" style="display: none; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label class="form-label" for="reg-nombre">Nombre y Apellido</label>
+          <input type="text" id="reg-nombre" placeholder="Ej: Gabriel Gómez" maxlength="30" required autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-email">Correo Electrónico</label>
+          <input type="email" id="reg-email" placeholder="ejemplo@correo.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-password">Contraseña</label>
+          <div class="input-wrapper">
+            <input type="password" id="reg-password" placeholder="Mínimo 6 caracteres" minlength="6" required autocomplete="new-password" />
+            <button type="button" class="pwd-toggle" onclick="togglePass('reg-password', this)">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-password-confirm">Confirmar Contraseña</label>
+          <div class="input-wrapper">
+            <input type="password" id="reg-password-confirm" placeholder="Repite la contraseña" minlength="6" required autocomplete="new-password" />
+            <button type="button" class="pwd-toggle" onclick="togglePass('reg-password-confirm', this)">👁️</button>
+          </div>
+        </div>
+        <button type="submit" id="btn-reg-submit" class="btn-primary">Registrarme y Validar Correo</button>
+      </form>
+    </div>
   </div>
 
+  <!-- PANTALLA 2: VALIDACIÓN DE CORREO REQUERIDA -->
+  <div id="verify-screen" class="screen" style="display: none;">
+    <div class="card" style="text-align: center;">
+      <div class="verify-icon">✉️</div>
+      <h2 style="color: #38bdf8; font-size: 1.4rem;">Validación Requerida</h2>
+      <p style="font-size: 0.9rem; color: #94a3b8; line-height: 1.4;">
+        Para utilizar <b>Rastreo Palermo</b> en este o cualquier dispositivo, es obligatorio validar tu cuenta de correo electrónico.
+      </p>
+
+      <div id="verify-email-display" class="verify-badge">correo@ejemplo.com</div>
+
+      <div id="verify-alert" class="alert-box"></div>
+
+      <p style="font-size: 0.85rem; color: #cbd5e1; text-align: left; background: #0f172a; padding: 12px; border-radius: 8px; border: 1px dashed #334155;">
+        📌 <b>Instrucciones:</b><br>
+        1. Revisá tu casilla de correo (y la carpeta de spam o no deseado).<br>
+        2. Hacé clic en el enlace de verificación de Firebase.<br>
+        3. Volvé a esta pantalla y presioná el botón verde de abajo.
+      </p>
+
+      <button id="btn-check-verify" class="btn-primary" style="background: #16a34a;" onclick="comprobarVerificacion()">
+        ✅ Ya verifiqué mi correo
+      </button>
+      
+      <button id="btn-resend-verify" class="btn-secondary" onclick="reenviarVerificacion()">
+        📩 Reenviar correo de verificación
+      </button>
+
+      <button class="link-btn" style="margin-top: 4px;" onclick="cerrarSesion()">
+        Usar otra cuenta / Cerrar sesión
+      </button>
+    </div>
+  </div>
+
+  <!-- PANTALLA 3: CONFIGURACIÓN DE GRUPO Y GPS -->
+  <div id="group-screen" class="screen" style="display: none;">
+    <div class="card">
+      <div class="logo-container">
+        <h1>📍 Rastreo Palermo</h1>
+        <p id="user-welcome-lbl" style="color: #38bdf8; font-weight: 600;">Bienvenido</p>
+        <span style="font-size: 0.75rem; color: #4ade80;">● Cuenta verificada</span>
+      </div>
+
+      <div id="group-alert" class="alert-box"></div>
+
+      <form onsubmit="event.preventDefault(); iniciarRastreo();" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-group">
+          <label class="form-label" for="input-nombre">Tu nombre o apodo en el mapa</label>
+          <input type="text" id="input-nombre" placeholder="Ej: Gabriel Móvil 1" maxlength="25" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-grupo">Código de Grupo / Flota</label>
+          <input type="text" id="input-grupo" placeholder="Ej: FLOTA1" maxlength="20" style="text-transform: uppercase;" required />
+          <span style="font-size: 0.78rem; color: #94a3b8;">Todos los que ingresen el mismo código se verán en el mapa.</span>
+        </div>
+
+        <button type="submit" id="btn-start-tracking" class="btn-primary">
+          🗺️ Unirme y Compartir GPS
+        </button>
+      </form>
+
+      <button class="btn-secondary" onclick="cerrarSesion()">
+        Cerrar Sesión
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: RECUPERAR CONTRASEÑA -->
+  <div id="reset-modal">
+    <div class="card">
+      <h2 style="font-size: 1.25rem; color: #38bdf8;">Recuperar Contraseña</h2>
+      <p style="font-size: 0.85rem; color: #94a3b8;">
+        Ingresá tu correo y te enviaremos las instrucciones para restablecer tu contraseña.
+      </p>
+      <div id="reset-alert" class="alert-box"></div>
+      <input type="email" id="reset-email" placeholder="tu@correo.com" />
+      <button class="btn-primary" id="btn-send-reset" onclick="enviarRestablecimiento()">Enviar Instrucciones</button>
+      <button class="btn-secondary" onclick="cerrarResetModal()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- PANTALLA 4: MAPA Y BARRA SUPERIOR -->
   <div id="top-bar" style="display:none;">
     <div>
-      <strong id="lbl-grupo"></strong><br>
+      <strong id="lbl-grupo"></strong> · <span id="lbl-usuario" style="color:#38bdf8; font-weight:600;"></span><br>
       <span id="lbl-estado" style="color:#9ca3af;">Iniciando GPS...</span>
     </div>
-    <span class="badge" id="lbl-activos">1 en línea</span>
-    <button class="btn-salir" onclick="salir()">Salir</button>
+    <div class="top-actions">
+      <span class="badge" id="lbl-activos">1 en línea</span>
+      <button class="btn-salir" onclick="salirDelGrupo()">Salir</button>
+    </div>
   </div>
   <div id="map"></div>
 
@@ -62,6 +277,16 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, onValue, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendEmailVerification,
+      sendPasswordResetEmail,
+      onAuthStateChanged,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyC07KqSpRvqcPO-CJztYtKRgvk77xK3yx0",
@@ -76,11 +301,230 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
+    const auth = getAuth(app);
+    auth.languageCode = "es";
 
-    let map, watchId, bgWatcherId, miRef;
+    let map, watchId, bgWatcherId, miRef, grupoUnsubscribe;
     let centradoInicial = false;
+    let currentUser = null;
     const marcadores = {};
-    const miId = "user_" + Math.random().toString(36).substring(2, 9);
+
+    // Identificador único persistente por dispositivo móvil para evitar colisiones entre dispositivos
+    let deviceId = localStorage.getItem("rp_device_id");
+    if (!deviceId) {
+      deviceId = "dev_" + Math.random().toString(36).substring(2, 10);
+      localStorage.setItem("rp_device_id", deviceId);
+    }
+
+    function ocultarTodasLasPantallas() {
+      document.querySelectorAll(".screen").forEach((s) => { s.style.display = "none"; });
+    }
+
+    function mostrarPantalla(screenId) {
+      ocultarTodasLasPantallas();
+      if (screenId) {
+        document.getElementById(screenId).style.display = "flex";
+      }
+    }
+
+    function showAlert(elementId, message, type = "error") {
+      const box = document.getElementById(elementId);
+      box.textContent = message;
+      box.className = `alert-box alert-${type}`;
+      box.style.display = "block";
+    }
+
+    function hideAlert(elementId) {
+      const box = document.getElementById(elementId);
+      if (box) box.style.display = "none";
+    }
+
+    function traducirErrorAuth(code) {
+      switch (code) {
+        case "auth/invalid-email":
+          return "El formato del correo electrónico no es válido.";
+        case "auth/user-not-found":
+        case "auth/wrong-password":
+        case "auth/invalid-credential":
+          return "Correo o contraseña incorrectos.";
+        case "auth/email-already-in-use":
+          return "Este correo electrónico ya está registrado. Iniciá sesión.";
+        case "auth/weak-password":
+          return "La contraseña debe tener al menos 6 caracteres.";
+        case "auth/too-many-requests":
+          return "Demasiados intentos. Esperá unos minutos e intentá de nuevo.";
+        case "auth/network-request-failed":
+          return "Error de conexión. Verificá tu acceso a internet.";
+        default:
+          return "Ocurrió un error de autenticación (" + code + ").";
+      }
+    }
+
+    window.mostrarTab = function (tabName) {
+      hideAlert("auth-alert");
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+      document.getElementById("form-login").style.display = tabName === "login" ? "flex" : "none";
+      document.getElementById("form-register").style.display = tabName === "register" ? "flex" : "none";
+    };
+
+    window.togglePass = function (inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (input.type === "password") {
+        input.type = "text";
+        btn.textContent = "🙈";
+      } else {
+        input.type = "password";
+        btn.textContent = "👁️";
+      }
+    };
+
+    window.abrirResetModal = function () {
+      hideAlert("reset-alert");
+      document.getElementById("reset-email").value = document.getElementById("login-email").value.trim();
+      document.getElementById("reset-modal").style.display = "flex";
+    };
+
+    window.cerrarResetModal = function () {
+      document.getElementById("reset-modal").style.display = "none";
+    };
+
+    window.ejecutarLogin = async function () {
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+      const btn = document.getElementById("btn-login-submit");
+
+      hideAlert("auth-alert");
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        await cred.user.reload();
+        if (!cred.user.emailVerified) {
+          document.getElementById("verify-email-display").textContent = cred.user.email;
+          mostrarPantalla("verify-screen");
+          showAlert("verify-alert", "Tu cuenta aún no está validada. Revisá tu correo antes de continuar.", "info");
+        }
+      } catch (err) {
+        showAlert("auth-alert", traducirErrorAuth(err.code), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ingresar al Sistema";
+      }
+    };
+
+    window.ejecutarRegistro = async function () {
+      const nombre = document.getElementById("reg-nombre").value.trim();
+      const email = document.getElementById("reg-email").value.trim();
+      const password = document.getElementById("reg-password").value;
+      const passwordConfirm = document.getElementById("reg-password-confirm").value;
+      const btn = document.getElementById("btn-reg-submit");
+
+      hideAlert("auth-alert");
+
+      if (!nombre) {
+        showAlert("auth-alert", "Ingresá tu nombre y apellido.", "error");
+        return;
+      }
+      if (password !== passwordConfirm) {
+        showAlert("auth-alert", "Las contraseñas no coinciden.", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Creando cuenta...";
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(cred.user, { displayName: nombre });
+        await sendEmailVerification(cred.user);
+
+        document.getElementById("verify-email-display").textContent = email;
+        mostrarPantalla("verify-screen");
+        showAlert("verify-alert", "¡Cuenta creada! Te enviamos un correo de validación.", "success");
+      } catch (err) {
+        showAlert("auth-alert", traducirErrorAuth(err.code), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Registrarme y Validar Correo";
+      }
+    };
+
+    window.enviarRestablecimiento = async function () {
+      const email = document.getElementById("reset-email").value.trim();
+      const btn = document.getElementById("btn-send-reset");
+
+      if (!email) {
+        showAlert("reset-alert", "Ingresá tu correo electrónico.", "error");
+        return;
+      }
+
+      hideAlert("reset-alert");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showAlert("reset-alert", "Correo enviado. Revisá tu bandeja de entrada o spam.", "success");
+        setTimeout(() => window.cerrarResetModal(), 3000);
+      } catch (err) {
+        showAlert("reset-alert", traducirErrorAuth(err.code), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Enviar Instrucciones";
+      }
+    };
+
+    window.comprobarVerificacion = async function () {
+      const user = auth.currentUser;
+      if (!user) return;
+      const btn = document.getElementById("btn-check-verify");
+
+      btn.disabled = true;
+      btn.textContent = "Comprobando...";
+      hideAlert("verify-alert");
+
+      try {
+        await user.reload();
+        if (auth.currentUser && auth.currentUser.emailVerified) {
+          currentUser = auth.currentUser;
+          const displayName = currentUser.displayName || currentUser.email.split("@")[0];
+          document.getElementById("user-welcome-lbl").textContent = `Bienvenido, ${displayName}`;
+          const inputNombre = document.getElementById("input-nombre");
+          if (!inputNombre.value) inputNombre.value = displayName;
+          mostrarPantalla("group-screen");
+        } else {
+          showAlert("verify-alert", "Aún no detectamos la verificación. Abrí el enlace del correo y volvé a intentar.", "info");
+        }
+      } catch (err) {
+        showAlert("verify-alert", "No se pudo comprobar el estado. Revisá tu conexión.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ Ya verifiqué mi correo";
+      }
+    };
+
+    window.reenviarVerificacion = async function () {
+      const user = auth.currentUser;
+      if (!user) return;
+      const btn = document.getElementById("btn-resend-verify");
+
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+      hideAlert("verify-alert");
+
+      try {
+        await sendEmailVerification(user);
+        showAlert("verify-alert", "Correo reenviado. Revisá tu casilla (y spam).", "success");
+      } catch (err) {
+        showAlert("verify-alert", traducirErrorAuth(err.code), "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📩 Reenviar correo de verificación";
+      }
+    };
+
 
     async function enviarCoordenadas(nombre, latitude, longitude, accuracy) {
       document.getElementById("lbl-estado").textContent = `GPS activo (±${Math.round(accuracy || 0)}m)`;
@@ -109,29 +553,46 @@
     }
 
     window.iniciarRastreo = async function () {
+      // Bloqueo estricto: nunca permitir rastreo sin usuario autenticado y correo verificado
+      if (!auth.currentUser) {
+        mostrarPantalla("auth-screen");
+        return;
+      }
+      await auth.currentUser.reload();
+      if (!auth.currentUser.emailVerified) {
+        document.getElementById("verify-email-display").textContent = auth.currentUser.email;
+        mostrarPantalla("verify-screen");
+        return;
+      }
+
       const nombre = document.getElementById("input-nombre").value.trim();
       const grupo = document.getElementById("input-grupo").value.trim().toUpperCase();
 
       if (!nombre || !grupo) {
-        alert("Completá tu nombre y el código del grupo.");
+        showAlert("group-alert", "Completá tu nombre y el código del grupo.", "error");
         return;
       }
+      hideAlert("group-alert");
 
-      document.getElementById("login-screen").style.display = "none";
+      ocultarTodasLasPantallas();
       document.getElementById("top-bar").style.display = "flex";
       document.getElementById("lbl-grupo").textContent = `Grupo: ${grupo}`;
+      document.getElementById("lbl-usuario").textContent = nombre;
+      document.getElementById("lbl-estado").textContent = "Iniciando GPS...";
 
       map = L.map("map").setView([-34.6037, -58.3816], 14);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap"
       }).addTo(map);
+      setTimeout(() => { if (map) map.invalidateSize(); }, 150);
 
-      miRef = ref(db, `grupos/${grupo}/miembros/${miId}`);
+      const miembroKey = `${auth.currentUser.uid}_${deviceId}`;
+      miRef = ref(db, `grupos/${grupo}/miembros/${miembroKey}`);
       onDisconnect(miRef).remove();
 
       const grupoRef = ref(db, `grupos/${grupo}/miembros`);
-      onValue(grupoRef, (snapshot) => {
+      grupoUnsubscribe = onValue(grupoRef, (snapshot) => {
         const datos = snapshot.val() || {};
         const idsActivos = Object.keys(datos);
         document.getElementById("lbl-activos").textContent = `${idsActivos.length} en línea`;
@@ -181,7 +642,6 @@
           }
         );
       } else if ("geolocation" in navigator) {
-        // Fallback automático si se abre desde navegador web
         watchId = navigator.geolocation.watchPosition(
           (pos) => enviarCoordenadas(nombre, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
           () => { document.getElementById("lbl-estado").textContent = "Error GPS: Activá la ubicación"; },
@@ -190,15 +650,31 @@
       }
     };
 
-    window.salir = async function () {
-      const BgGeo = window.Capacitor?.Plugins?.BackgroundGeolocation;
-      if (BgGeo && bgWatcherId) {
-        await BgGeo.removeWatcher({ id: bgWatcherId });
+    // Observador global de sesión Firebase (multi-dispositivo y persistente)
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (!user) {
+        await detenerRastreoLocal();
+        mostrarPantalla("auth-screen");
+        return;
       }
-      if (watchId) navigator.geolocation.clearWatch(watchId);
-      if (miRef) remove(miRef);
-      location.reload();
-    };
+
+      try { await user.reload(); } catch (e) {}
+      const refreshedUser = auth.currentUser || user;
+
+      if (!refreshedUser.emailVerified) {
+        await detenerRastreoLocal();
+        document.getElementById("verify-email-display").textContent = refreshedUser.email || "";
+        mostrarPantalla("verify-screen");
+        return;
+      }
+
+      const displayName = refreshedUser.displayName || refreshedUser.email.split("@")[0];
+      document.getElementById("user-welcome-lbl").textContent = `Bienvenido, ${displayName}`;
+      const inputNombre = document.getElementById("input-nombre");
+      if (!inputNombre.value) inputNombre.value = displayName;
+      mostrarPantalla("group-screen");
+    });
   </script>
 </body>
 </html>
